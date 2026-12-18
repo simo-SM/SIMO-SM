@@ -5,7 +5,7 @@
 
 <p align="center">
   <a href="https://github.com/simo-SM">
-    <img src="https://readme-typing-svg.demolab.com?font=JetBrains+Mono&weight=700&size=20&duration=2800&pause=900&color=F97316&center=true&vCenter=true&width=620&lines=%3E+I+build+clean+web+apps;%3E+I+design+UI%2FUX+in+Figma+%26+Adobe+XD;%3E+I+automate+things+with+scripts;%3E+Always+learning%2C+always+shipping" alt="typing" />
+    <img src="./typing.svg" alt="typing" />
   </a>
 </p>
 
@@ -18,7 +18,7 @@
 
 <!-- ================= TERMINAL ================= -->
 <p align="center">
-  <img src="./assets/terminal.svg" alt="terminal" width="100%" />
+  <img src="./terminal.svg" alt="terminal" width="100%" />
 </p>
 
 ## ⚡ About me
