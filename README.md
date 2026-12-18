@@ -21,20 +21,13 @@
   <img src="./terminal.svg" alt="terminal" width="100%" />
 </p>
 
-## ⚡ About me
+## About me
 
-```js
-const simo = {
-  role:      "Full-Stack Developer & UI/UX Designer",
-  location:  "Morocco 🇲🇦",
-  code:      ["HTML", "CSS", "Tailwind", "JavaScript", "Python", "C", "SQL"],
-  design:    ["Figma", "Adobe XD", "Photoshop"],
-  loves:     ["Clean UI", "Scripting & automation", "Terminal everything"],
-  currently: "Building real projects and leveling up every day",
-};
-```
+<p align="center">
+  <img src="./about.svg" alt="about me" width="100%" />
+</p>
 
-## 🛠️ Tech stack
+##  Tech stack
 
 <p align="center">
   <b>Code</b><br/>
@@ -49,7 +42,7 @@ const simo = {
   <img src="https://skillicons.dev/icons?i=git,github,bash,linux,vscode&theme=dark" />
 </p>
 
-## 📊 Stats
+##  Stats
 
 <p align="center">
   <img src="./stats.svg" alt="stats" width="100%" />
