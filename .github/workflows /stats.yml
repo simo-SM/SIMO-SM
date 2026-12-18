@@ -1,0 +1,171 @@
+name: Update stats card
+
+on:
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [".github/workflows/stats.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate stats.svg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_USER: ${{ github.repository_owner }}
+        run: |
+          cat > /tmp/generate_stats.py <<'PY'
+          """Generate an animated neofetch-style stats card (stats.svg) for the profile README.
+          Runs in GitHub Actions with GITHUB_TOKEN; falls back to seed.json when no token."""
+          import json, os, sys, html, datetime, urllib.request
+
+          USER = os.environ.get("GH_USER", "simo-SM")
+          OUT = sys.argv[1] if len(sys.argv) > 1 else "stats.svg"
+
+          BG, SURF, OR, GO, LI, TX, MU = "#1C1D21", "#303238", "#F97316", "#FFB000", "#B8CC35", "#E6E6E6", "#8A8F98"
+          HEAT = ["#26282e", "#5a2a0c", "#9a440e", "#F97316", "#FFB000"]
+
+          Q = """query($login:String!){user(login:$login){
+           createdAt followers{totalCount}
+           repositories(ownerAffiliations:OWNER,isFork:false,first:100,privacy:PUBLIC){totalCount nodes{stargazerCount
+             languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
+           contributionsCollection{contributionCalendar{totalContributions weeks{contributionDays{contributionCount date}}}}}}"""
+
+          def fetch():
+              tok = os.environ.get("GITHUB_TOKEN")
+              if not tok:
+                  return json.load(open(os.path.join(os.path.dirname(__file__), "seed.json")))
+              req = urllib.request.Request("https://api.github.com/graphql",
+                  data=json.dumps({"query": Q, "variables": {"login": USER}}).encode(),
+                  headers={"Authorization": f"bearer {tok}", "Content-Type": "application/json"})
+              u = json.load(urllib.request.urlopen(req))["data"]["user"]
+              langs = {}
+              for r in u["repositories"]["nodes"]:
+                  for e in r["languages"]["edges"]:
+                      n = e["node"]["name"]; langs.setdefault(n, [0, e["node"]["color"] or MU]); langs[n][0] += e["size"]
+              tot = sum(v[0] for v in langs.values()) or 1
+              top = sorted(langs.items(), key=lambda kv: -kv[1][0])[:5]
+              days = [d for w in u["contributionsCollection"]["contributionCalendar"]["weeks"] for d in w["contributionDays"]]
+              return {
+                  "repos": u["repositories"]["totalCount"],
+                  "stars": sum(r["stargazerCount"] for r in u["repositories"]["nodes"]),
+                  "followers": u["followers"]["totalCount"],
+                  "since": u["createdAt"][:4],
+                  "contributions": u["contributionsCollection"]["contributionCalendar"]["totalContributions"],
+                  "languages": [[n, round(v[0] * 100 / tot, 1), v[1]] for n, v in top],
+                  "days": [[d["date"], d["contributionCount"]] for d in days],
+              }
+
+          def streaks(days):
+              counts = [c for _, c in days]
+              longest = run = 0
+              for c in counts:
+                  run = run + 1 if c > 0 else 0
+                  longest = max(longest, run)
+              cur = 0; i = len(counts) - 1
+              if i >= 0 and counts[i] == 0: i -= 1  # today not done yet
+              while i >= 0 and counts[i] > 0: cur += 1; i -= 1
+              return cur, longest
+
+          def esc(s): return html.escape(str(s))
+
+          def build(d):
+              W, H = 860, 470
+              cur, lng = streaks(d["days"]) if d.get("days") else (d.get("current_streak", 0), d.get("longest_streak", 0))
+              s = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">',
+                   '<style>text{font-family:"JetBrains Mono","Fira Code",Consolas,Menlo,"DejaVu Sans Mono",monospace;font-size:14px;white-space:pre}.b{font-weight:700}.art{font-size:14px;font-weight:700}</style>',
+                   f'<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="{OR}"/><stop offset="1" stop-color="{GO}"/></linearGradient>'
+                   f'<linearGradient id="gv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{GO}"/><stop offset="1" stop-color="{OR}"/></linearGradient></defs>',
+                   f'<rect x="1" y="1" width="{W-2}" height="{H-2}" rx="14" fill="{BG}" stroke="{SURF}" stroke-width="2"/>',
+                   f'<rect x="1" y="1" width="{W-2}" height="36" rx="14" fill="{SURF}"/><rect x="1" y="24" width="{W-2}" height="13" fill="{SURF}"/>']
+              for i, c in enumerate(["#FF5F56", "#FFBD2E", "#27C93F"]):
+                  s.append(f'<circle cx="{24+i*20}" cy="19" r="6" fill="{c}"/>')
+              s.append(f'<text x="{W/2}" y="24" fill="{MU}" text-anchor="middle">simo@github: ~/stats</text>')
+              # prompt + typed command
+              cmd = "neofetch --stats"; CW = 8.43; px = 24 + 15 * CW
+              s.append(f'<text x="24" y="64" class="b"><tspan fill="{OR}">simo</tspan><tspan fill="{MU}">@</tspan><tspan fill="{GO}">github</tspan><tspan fill="{MU}">:~$ </tspan></text>')
+              vals = ";".join(f"{k*CW:.1f}" for k in range(len(cmd) + 1))
+              s.append(f'<clipPath id="cc"><rect x="{px}" y="48" height="22" width="0"><animate attributeName="width" values="{vals}" begin="0.4s" dur="{len(cmd)*0.06:.2f}s" calcMode="discrete" fill="freeze"/></rect></clipPath>')
+              s.append(f'<text x="{px}" y="64" fill="{TX}" clip-path="url(#cc)">{cmd}</text>')
+              t = 0.4 + len(cmd) * 0.06 + 0.3
+              # ascii art
+              art = ["███████  ███    ███", "██       ████  ████", "███████  ██ ████ ██",
+                     "     ██  ██  ██  ██", "███████  ██      ██"]
+              s.append(f'<g opacity="0"><set attributeName="opacity" to="1" begin="{t:.2f}s" fill="freeze"/>')
+              for i, l in enumerate(art):
+                  s.append(f'<text x="28" y="{122+i*17}" class="art" fill="url(#gv)">{esc(l)}</text>')
+              s.append(f'<text x="28" y="{122+5*17+20}" fill="{MU}">build · design · ship</text>')
+              s.append('</g>')
+              # info lines
+              X = 300; y = 100
+              info = [("hdr", None), ("sep", None),
+                      ("Role", "Full-Stack Dev & UI/UX Designer"), ("Location", "Morocco"),
+                      ("Repos", f'{d["repos"]} public'), ("Stars", f'{d["stars"]}'), ("Followers", f'{d["followers"]}'),
+                      ("Commits", f'{d["contributions"]} contributions this year'),
+                      ("Streak", f'{cur} days now  ·  best {lng} days'), ("Since", f'{d.get("since","")} on GitHub')]
+              for k, v in info:
+                  s.append(f'<g opacity="0"><set attributeName="opacity" to="1" begin="{t:.2f}s" fill="freeze"/>')
+                  if k == "hdr":
+                      s.append(f'<text x="{X}" y="{y}" class="b"><tspan fill="{OR}">simo</tspan><tspan fill="{MU}">@</tspan><tspan fill="{GO}">github</tspan></text>')
+                  elif k == "sep":
+                      s.append(f'<text x="{X}" y="{y}" fill="{SURF}">───────────────────────────────────────────</text>')
+                  else:
+                      s.append(f'<text x="{X}" y="{y}"><tspan fill="{OR}" class="b">{esc(k):<10}</tspan><tspan fill="{MU}">: </tspan><tspan fill="{TX}">{esc(v)}</tspan></text>')
+                  s.append('</g>'); y += 21; t += 0.12
+              # languages bar
+              X = 420; y = 318; bx, bw = X, 416; acc = 0
+              s.append(f'<g opacity="0"><set attributeName="opacity" to="1" begin="{t:.2f}s" fill="freeze"/>')
+              s.append(f'<text x="{X}" y="{y}"><tspan fill="{OR}" class="b">{"Languages":<10}</tspan><tspan fill="{MU}">:</tspan></text>')
+              s.append(f'<clipPath id="lc"><rect x="{bx}" y="{y+8}" height="10" width="0" rx="5"><animate attributeName="width" from="0" to="{bw}" begin="{t+0.1:.2f}s" dur="1.2s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines="0.2 0.8 0.2 1"/></rect></clipPath><g clip-path="url(#lc)">')
+              langs = d["languages"]; total = sum(p for _, p, _ in langs) or 1
+              for n, p, col in langs:
+                  w = bw * p / total
+                  s.append(f'<rect x="{bx+acc:.1f}" y="{y+8}" width="{w:.1f}" height="10" fill="{col}"/>'); acc += w
+              s.append('</g>')
+              lx = X; ly = y + 38
+              for i, (n, p, col) in enumerate(langs):
+                  cx_ = X + (i % 2) * 210; cy_ = ly + (i // 2) * 21
+                  s.append(f'<circle cx="{cx_+5}" cy="{cy_-4}" r="5" fill="{col}"/><text x="{cx_+15}" y="{cy_}" fill="{TX}">{esc(n)} <tspan fill="{MU}">{p}%</tspan></text>')
+              s.append('</g>'); t += 0.4
+              # heatmap of last 26 weeks
+              days = d.get("days") or []
+              if days:
+                  recent = days[-27*7:]
+                  mx = max([c for _, c in recent] + [1])
+                  hx, hy, sz, gap = 24, 330, 11, 3
+                  s.append(f'<g opacity="0"><set attributeName="opacity" to="1" begin="{t:.2f}s" fill="freeze"/>')
+                  s.append(f'<text x="{hx}" y="{hy-12}"><tspan fill="{OR}" class="b">Activity</tspan><tspan fill="{MU}">  : last 6 months</tspan></text>')
+                  start_wd = (datetime.date.fromisoformat(recent[0][0]).weekday() + 1) % 7
+                  for i, (_, c) in enumerate(recent):
+                      k = i + start_wd; col, row = k // 7, k % 7
+                      lvl = 0 if c == 0 else min(4, 1 + int(3 * c / mx))
+                      s.append(f'<rect x="{hx+col*(sz+gap)}" y="{hy+row*(sz+gap)}" width="{sz}" height="{sz}" rx="2" fill="{HEAT[lvl]}" opacity="0">'
+                               f'<animate attributeName="opacity" from="0" to="1" begin="{t+col*0.03:.2f}s" dur="0.3s" fill="freeze"/></rect>')
+                  s.append('</g>')
+              # colour blocks + cursor
+              cy = H - 22
+              for i, c in enumerate([BG, "#5a2a0c", "#9a440e", OR, GO, LI, TX, MU]):
+                  s.append(f'<rect x="{X+i*30}" y="{cy-14}" width="26" height="16" fill="{c}" stroke="{SURF}" opacity="0"><set attributeName="opacity" to="1" begin="{t:.2f}s" fill="freeze"/></rect>')
+              s.append(f'<rect x="{X+8*30+12}" y="{cy-14}" width="9" height="17" fill="{OR}" opacity="0"><animate attributeName="opacity" values="1;0;1" begin="{t:.2f}s" dur="1s" repeatCount="indefinite"/></rect>')
+              s.append('</svg>')
+              return "\n".join(s)
+
+          if __name__ == "__main__":
+              open(OUT, "w", encoding="utf-8").write(build(fetch()))
+              print("wrote", OUT)
+          PY
+          python3 /tmp/generate_stats.py stats.svg
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add stats.svg
+          git diff --cached --quiet || git commit -m "Update stats card"
+          git push
