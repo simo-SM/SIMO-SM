@@ -49,23 +49,10 @@ const simo = {
   <img src="https://skillicons.dev/icons?i=git,github,bash,linux,vscode&theme=dark" />
 </p>
 
-## 📊 GitHub stats
+## 📊 Stats
 
 <p align="center">
-  <img height="165" src="https://github-readme-stats.vercel.app/api?username=simo-SM&show_icons=true&include_all_commits=true&hide_border=true&bg_color=1C1D21&title_color=F97316&icon_color=FFB000&text_color=E6E6E6" />
-  <img height="165" src="https://github-readme-stats.vercel.app/api/top-langs/?username=simo-SM&layout=compact&hide_border=true&bg_color=1C1D21&title_color=F97316&text_color=E6E6E6" />
-</p>
-<p align="center">
-  <img src="https://streak-stats.demolab.com?user=simo-SM&hide_border=true&background=1C1D21&ring=F97316&fire=FFB000&currStreakLabel=F97316&sideLabels=E6E6E6&currStreakNum=FFFFFF&sideNums=FFFFFF&dates=8A8F98&stroke=303238" />
-</p>
-
-## 🐍 Contribution snake
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/simo-SM/simo-SM/output/snake-dark.svg" />
-    <img src="https://raw.githubusercontent.com/simo-SM/simo-SM/output/snake.svg" alt="snake" />
-  </picture>
+  <img src="./stats.svg" alt="stats" width="100%" />
 </p>
 
 <!-- ================= FOOTER ================= -->
